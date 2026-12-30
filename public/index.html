@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TELECOM DEFFENDER</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root{--void:#07050a;--panel:#120a0e;--panel2:#190d12;--line:#2b1319;--text:#f2e9eb;--dim:#a2848c;--faint:#5e444a;--red:#ff2160;--secure:#2ee08a;--warn:#f5b942;--atk:#ff4136;--off:#5a6c80}
+*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%}
+body{background:var(--void);color:var(--text);font:14px Inter,sans-serif;overflow:hidden}
+#bg{position:fixed;inset:0;z-index:0}
+.vig{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,#000 120%),repeating-linear-gradient(0deg,rgba(255,255,255,.015) 0 1px,transparent 1px 3px)}
+.flash{position:fixed;inset:0;z-index:90;pointer-events:none;box-shadow:inset 0 0 160px 30px rgba(255,33,60,.65);opacity:0}
+.flash.on{animation:fl .9s ease-out}@keyframes fl{0%{opacity:1}100%{opacity:0}}
+.mono{font-family:'JetBrains Mono',monospace}
+.logo{font:700 15px 'Chakra Petch';letter-spacing:.18em}.logo b{color:var(--red)}
+/* AUTH */
+#auth{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;gap:60px;padding:20px}
+.hero{max-width:460px}.hero h1{font:700 58px/1 'Chakra Petch';letter-spacing:.04em;position:relative;animation:glitch 5s infinite}
+.hero h1 b{color:var(--red);text-shadow:0 0 30px rgba(255,33,96,.7)}
+@keyframes glitch{0%,92%,100%{transform:none;text-shadow:none}93%{transform:translate(-3px,1px);text-shadow:3px 0 var(--red),-3px 0 #0ff3}95%{transform:translate(3px,-1px);text-shadow:-3px 0 var(--red),3px 0 #0ff3}}
+.boot{margin-top:22px;min-height:96px;color:var(--faint);font:12px/1.9 'JetBrains Mono'}.boot span{color:var(--secure)}
+.tag{margin-top:18px;font-size:11px;letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
+.card{width:380px;padding:34px 32px;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:12px;box-shadow:0 30px 90px #000,0 0 60px rgba(255,33,96,.08);animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(30px) scale(.97)}}
+.tabs{display:flex;margin-bottom:22px;border-bottom:1px solid var(--line)}.tabs button{flex:1;background:none;border:0;color:var(--faint);padding:10px;font:600 12px 'Chakra Petch';letter-spacing:.12em;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--red);border-color:var(--red)}
+label{display:block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:14px 0 6px}
+input,select{width:100%;padding:11px 13px;background:var(--void);border:1px solid var(--line);border-radius:7px;color:var(--text);font:13px 'JetBrains Mono';outline:0;transition:.15s}
+input:focus,select:focus{border-color:var(--red);box-shadow:0 0 0 3px rgba(255,33,96,.16)}
+.btn{width:100%;margin-top:20px;padding:12px;background:var(--red);color:#1a0006;border:0;border-radius:7px;font:700 13px 'Chakra Petch';letter-spacing:.08em;cursor:pointer;transition:.15s}
+.btn:hover{filter:brightness(1.12);box-shadow:0 0 24px rgba(255,33,96,.5)}.btn:disabled{opacity:.5}
+.err{display:none;margin-top:14px;padding:9px 11px;border-radius:6px;background:rgba(255,65,54,.1);border:1px solid rgba(255,65,54,.35);color:#ff9c94;font-size:12.5px}
+.credit{margin-top:22px;padding-top:14px;border-top:1px solid var(--line);text-align:center;font-size:10.5px;color:var(--faint)}.credit b{color:var(--dim)}
+/* APP */
+#app{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;opacity:0;transition:opacity 1s}
+#app.show{opacity:1}
+header{display:flex;align-items:center;gap:18px;height:56px;padding:0 20px;border-bottom:1px solid var(--line);background:rgba(18,10,14,.82);backdrop-filter:blur(8px)}
+.kpis{display:flex;gap:8px;margin-left:8px}.chip{display:flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--line);border-radius:20px;background:var(--panel2);font-size:12px;color:var(--dim)}
+.chip i{width:7px;height:7px;border-radius:50%}.chip b{color:var(--text);font:600 13px 'JetBrains Mono'}
+.right{margin-left:auto;display:flex;align-items:center;gap:10px}.who{text-align:right;font:11px 'JetBrains Mono';color:var(--dim)}.who em{display:block;font:700 9.5px 'Chakra Petch';letter-spacing:.12em;color:var(--red);text-transform:uppercase;font-style:normal}
+.sm{background:none;border:1px solid var(--line);color:var(--dim);border-radius:7px;padding:7px 12px;font-size:11.5px;cursor:pointer}.sm:hover{border-color:var(--red);color:var(--red)}
+main{flex:1;display:flex;min-height:0}#map{flex:1;background:var(--void)}
+aside{width:400px;background:rgba(18,10,14,.92);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#detail{flex:1;overflow:auto;padding:20px}#feedwrap{height:250px;border-top:1px solid var(--line);display:flex;flex-direction:column}
+.st{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:0 0 10px;display:flex;justify-content:space-between}
+.empty{height:100%;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--faint);padding:30px;line-height:1.7}
+.dh{display:flex;justify-content:space-between;gap:10px}.dh h3{font:600 19px 'Chakra Petch'}
+@keyframes fade{from{opacity:0;transform:translateX(14px)}}
+.badge{font:600 10px 'Inter';letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:20px;height:fit-content;white-space:nowrap;border:1px solid}
+.b-secure{color:var(--secure);border-color:#2ee08a55;background:#2ee08a1a}.b-suspicious{color:var(--warn);border-color:#f5b94255;background:#f5b9421a}.b-attack{color:var(--atk);border-color:#ff413655;background:#ff41361a}.b-offline{color:var(--off);border-color:#5a6c8066;background:#5a6c8022}
+.sec{border-top:1px solid var(--line);padding-top:14px;margin-top:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.k{background:var(--void);border:1px solid var(--line);border-radius:8px;padding:10px 12px}.k b{font:600 16px 'JetBrains Mono'}.k small{display:block;color:var(--faint);font-size:10.5px;margin-top:3px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--void);border:1px solid var(--line);border-radius:7px;padding:8px 11px;margin-bottom:6px;font-size:12.5px}.row small{display:block;color:var(--faint);font:10px 'JetBrains Mono'}
+.sev{font:700 9.5px Inter;text-transform:uppercase;padding:3px 7px;border-radius:5px}.s-critical{background:#ff413626;color:var(--atk)}.s-high{background:#f5b94226;color:var(--warn)}.s-medium{background:#ff216026;color:var(--red)}
+.gauge{display:flex;gap:16px;align-items:center}.gauge b{font:700 28px 'Chakra Petch'}.gauge small{display:block;color:var(--faint);font-size:11px;line-height:1.5;margin-top:3px}
+.acts{display:flex;gap:8px;margin-top:18px}.acts button{flex:1;padding:9px;border-radius:7px;border:1px solid var(--line);background:var(--void);color:var(--dim);cursor:pointer;font-size:11.5px}.acts button:hover:not(:disabled){border-color:var(--red);color:var(--red)}.acts button:disabled{opacity:.3;cursor:not-allowed}.acts .p{background:var(--red);color:#1a0006;border-color:var(--red);font-weight:600}.acts .p:hover:not(:disabled){color:#1a0006;filter:brightness(1.1)}
+#feed{flex:1;overflow:auto;padding:0 16px 12px;list-style:none}#feed li{padding:7px 0;border-bottom:1px solid #1d0e12;font-size:12px;display:flex;gap:9px;animation:slide .5s}
+@keyframes slide{from{opacity:0;transform:translateX(24px);background:#ff216033}}
+#feed li i{width:7px;height:7px;border-radius:50%;margin-top:5px;flex-shrink:0}#feed small{display:block;color:var(--faint);font:10px 'JetBrains Mono'}
+#spark{width:100%;height:46px;display:block}
+.pin{width:14px;height:14px;border-radius:50%;border:2px solid #fff3;position:relative}.pin.sel{border-color:#fff}
+.pin.secure{background:var(--secure);box-shadow:0 0 12px var(--secure)}.pin.suspicious{background:var(--warn);box-shadow:0 0 12px var(--warn)}.pin.offline{background:var(--off)}
+.pin.attack{background:var(--atk);box-shadow:0 0 16px var(--atk)}.pin.attack::after,.pin.suspicious::after{content:'';position:absolute;inset:-2px;border-radius:50%;border:2px solid currentColor;animation:ping 1.4s infinite}
+.pin.attack::after{color:var(--atk)}.pin.suspicious::after{color:var(--warn);animation-duration:2.4s}@keyframes ping{to{transform:scale(3.2);opacity:0}}
+.flow{stroke-dasharray:6 10;animation:dash 1.2s linear infinite}@keyframes dash{to{stroke-dashoffset:-32}}
+.legend{position:absolute;left:18px;bottom:18px;z-index:500;display:flex;gap:14px;background:rgba(18,10,14,.88);border:1px solid var(--line);border-radius:8px;padding:9px 14px;font-size:11px;color:var(--dim)}.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+dialog{margin:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:26px;width:420px;box-shadow:0 30px 90px #000}dialog::backdrop{background:#000a;backdrop-filter:blur(3px)}
+dialog h3{font:600 17px 'Chakra Petch';margin-bottom:6px}.urow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font:12px 'JetBrains Mono'}.urow span{flex:1;overflow:hidden;text-overflow:ellipsis}.urow select{width:130px;padding:6px}
+.leaflet-container{background:var(--void)!important}.leaflet-control-attribution{background:#120a0ecc!important;color:var(--faint)!important}.leaflet-control-attribution a{color:var(--dim)!important}.leaflet-tooltip{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:99;background:var(--panel2);border:1px solid var(--line);padding:11px 18px;border-radius:8px;font-size:12.5px;opacity:0;transition:.25s;pointer-events:none}.toast.on{opacity:1}
+@media(max-width:900px){#auth{flex-direction:column}.hero h1{font-size:38px}aside{position:fixed;right:0;top:56px;bottom:0;width:90vw;transform:translateX(100%);transition:.25s}aside.open{transform:none}.kpis{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<canvas id="bg"></canvas><div class="vig"></div><div class="flash" id="flash"></div>
+
+<section id="auth">
+  <div class="hero"><div class="logo">CYBERGIS · TELECOM</div>
+    <h1>TELECOM<br><b>DEFFENDER</b></h1>
+    <div class="boot mono" id="boot"></div><div class="tag">GIS · Telecom · Cybersecurity · AI</div></div>
+  <div class="card">
+    <div class="tabs"><button class="on" data-m="login">CONNEXION</button><button data-m="register">INSCRIPTION</button></div>
+    <form id="form" autocomplete="on">
+      <label>Adresse e-mail</label><input id="email" type="email" required autocomplete="email" placeholder="prenom.nom@exemple.tn">
+      <label>Mot de passe</label><input id="pw" type="password" required minlength="8" autocomplete="current-password" placeholder="8 caractères min., lettres + chiffres">
+      <div class="err" id="err"></div>
+      <button class="btn" id="go">ACCÉDER AU CENTRE DE CONTRÔLE →</button>
+    </form>
+    <div class="credit">Créé par <b>Sabir MGALLES</b> · le premier compte créé devient Administrateur</div>
+  </div>
+</section>
+
+<div id="app">
+  <header><div class="logo">TELECOM <b>DEFFENDER</b></div><div class="kpis" id="kpis"></div>
+    <div class="right"><button class="sm" id="addBtn" style="display:none">+ Site</button><button class="sm" id="usersBtn" style="display:none">Utilisateurs</button>
+      <div class="who" id="who"></div><button class="sm" id="out">Déconnexion</button></div></header>
+  <main><div style="flex:1;position:relative;display:flex"><div id="map"></div>
+      <div class="legend"><span><i style="background:var(--secure)"></i>Secure</span><span><i style="background:var(--warn)"></i>Suspicious</span><span><i style="background:var(--atk)"></i>Under Attack</span><span><i style="background:var(--off)"></i>Offline</span></div></div>
+    <aside id="side"><div id="detail"><div class="empty">Sélectionnez un site sur la carte pour afficher KPI, trafic, utilisateurs, vulnérabilités, historique d'attaques et score de risque.</div></div>
+      <div id="feedwrap"><div style="padding:12px 16px 4px"><div class="st"><span>Risque moyen réseau</span><span class="mono" id="avg">—</span></div><canvas id="spark"></canvas><div class="st" style="margin-top:8px">Flux d'événements · temps réel</div></div><ul id="feed"></ul></div></aside></main>
+</div>
+
+<dialog id="addDlg"><h3>Ajouter un site</h3><form id="addForm">
+  <label>Nom</label><input id="aName" required maxlength="80"><label>Latitude</label><input id="aLat" type="number" step="any" value="35.8" required>
+  <label>Longitude</label><input id="aLon" type="number" step="any" value="10.2" required><label>Statut</label>
+  <select id="aSt"><option value="secure">Secure</option><option value="suspicious">Suspicious</option><option value="attack">Under Attack</option><option value="offline">Offline</option></select>
+  <div class="acts"><button class="p" type="submit">Ajouter</button><button type="button" data-close>Annuler</button></div></form></dialog>
+<dialog id="usersDlg"><h3>Gestion des utilisateurs</h3><div id="ulist"></div><div class="acts"><button type="button" data-close>Fermer</button></div></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL={secure:'#2ee08a',suspicious:'#f5b942',attack:'#ff4136',offline:'#5a6c80',info:'#ff2160'},LBL={secure:'Secure Site',suspicious:'Suspicious Site',attack:'Under Attack',offline:'Offline'};
+const api=async(u,m='GET',b)=>{const r=await fetch(u,{method:m,headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Erreur serveur');return j};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)};
+let me,sites=[],sel=null,map,mk,lk,socket,hist=[],mode='login';
+const HUB=[36.8065,10.1815];
+
+/* cinematic background */
+(()=>{const c=$('#bg'),x=c.getContext('2d');let W,H,N;const rs=()=>{W=c.width=innerWidth;H=c.height=innerHeight;N=Array.from({length:Math.min(100,W/15|0)},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35}))};rs();addEventListener('resize',rs);
+(function f(t){x.clearRect(0,0,W,H);N.forEach((a,i)=>{a.x=(a.x+a.vx+W)%W;a.y=(a.y+a.vy+H)%H;x.fillStyle='#ff2160';x.fillRect(a.x,a.y,2,2);for(let j=i+1;j<N.length;j++){const b=N[j],d=Math.hypot(a.x-b.x,a.y-b.y);if(d<140){x.strokeStyle=`rgba(255,33,96,${.22*(1-d/140)})`;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}}});
+const r=(t/20)%Math.max(W,H);x.strokeStyle='rgba(255,33,96,.08)';x.beginPath();x.arc(W/2,H/2,r,0,7);x.stroke();requestAnimationFrame(f)})(0)})();
+
+/* boot sequence */
+(()=>{const L=['<span>[OK]</span> Initialisation du noyau de supervision','<span>[OK]</span> Chargement des couches GIS & télécom','<span>[OK]</span> Moteur de scoring de risque en ligne','<span>[OK]</span> Canal temps réel sécurisé (WebSocket)','<span>[..]</span> En attente d\'authentification opérateur'];let i=0;const b=$('#boot');(function n(){if(i<L.length){b.innerHTML+=L[i++]+'<br>';setTimeout(n,450)}})()})();
+
+/* auth */
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$('#pw').autocomplete=mode==='login'?'current-password':'new-password';$('#err').style.display='none'});
+$('#form').onsubmit=async e=>{e.preventDefault();const g=$('#go');g.disabled=true;$('#err').style.display='none';
+  try{const r=await api('/api/auth/'+mode,'POST',{email:$('#email').value,password:$('#pw').value});me=r.user;start()}
+  catch(x){$('#err').textContent=x.message;$('#err').style.display='block'}finally{g.disabled=false}};
+$('#out').onclick=async()=>{await api('/api/auth/logout','POST',{});location.reload()};
+(async()=>{try{me=(await api('/api/me')).user;start()}catch{}})();
+
+/* app */
+function start(){
+  $('#auth').style.display='none';$('#app').style.display='flex';requestAnimationFrame(()=>$('#app').classList.add('show'));
+  $('#who').innerHTML=`${esc(me.email)}<em>${{admin:'Administrateur',operator:'Opérateur',viewer:'Observateur'}[me.role]}</em>`;
+  if(me.role==='admin'){$('#addBtn').style.display=$('#usersBtn').style.display='inline-block'}
+  if(!map){map=L.map('map',{zoomControl:true}).setView([34.7,9.6],7);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap · © CARTO',subdomains:'abcd',maxZoom:19}).addTo(map);
+    lk=L.layerGroup().addTo(map);mk=L.layerGroup().addTo(map);L.circleMarker(HUB,{radius:7,color:'#ff2160',fillOpacity:1}).bindTooltip('NOC · Tunis').addTo(map);
+    setTimeout(()=>map.invalidateSize(),300)}
+  socket=io();socket.on('sites',s=>{sites=s;render()});
+  socket.on('event',e=>{addFeed(e);if(e.sev==='attack'){const f=$('#flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on');toast('⚠ '+e.site+' — '+e.text)}});
+  socket.on('connect_error',()=>toast('Session expirée — reconnectez-vous'));
+}
+const feedItem=e=>`<li><i style="background:${COL[e.sev]||COL.info}"></i><div>${esc(e.site?e.site+' — ':'')}${esc(e.text)}<small>${new Date(e.ts).toLocaleTimeString('fr-FR')}</small></div></li>`;
+function addFeed(e){$('#feed').insertAdjacentHTML('afterbegin',feedItem(e));while($('#feed').children.length>40)$('#feed').lastChild.remove()}
+function countTo(el,v){const a=+el.dataset.v||0;el.dataset.v=v;const t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/600);el.textContent=Math.round(a+(v-a)*p);if(p<1)requestAnimationFrame(f)})(t0)}
+function render(){
+  const c={secure:0,suspicious:0,attack:0,offline:0};sites.forEach(s=>c[s.status]++);
+  if(!$('#kpis').children.length)$('#kpis').innerHTML=Object.keys(c).map(k=>`<div class="chip"><i style="background:${COL[k]}"></i>${LBL[k]} <b id="k-${k}">0</b></div>`).join('');
+  Object.keys(c).forEach(k=>countTo($('#k-'+k),c[k]));
+  lk.clearLayers();mk.clearLayers();
+  sites.forEach(s=>{if(s.status!=='offline')L.polyline([HUB,[s.lat,s.lon]],{color:s.status==='attack'?'#ff4136':'#ff2160',weight:s.status==='attack'?2:1,opacity:s.status==='attack'?.7:.3,className:'flow'}).addTo(lk);
+    L.marker([s.lat,s.lon],{icon:L.divIcon({className:'',html:`<div class="pin ${s.status} ${sel===s.id?'sel':''}"></div>`,iconSize:[14,14]})}).bindTooltip(`${esc(s.name)} — ${LBL[s.status]}`).on('click',()=>{sel=s.id;render();$('#side').classList.add('open')}).addTo(mk)});
+  const avg=sites.length?Math.round(sites.reduce((a,s)=>a+s.risk,0)/sites.length):0;$('#avg').textContent=avg+' / 100';hist.push(avg);hist=hist.slice(-40);spark();
+  if(sel)detail();
+  if(!$('#feed').children.length)sites.flatMap(s=>s.events.map(e=>({...e,site:s.name}))).sort((a,b)=>a.ts-b.ts).forEach(addFeed);
+}
+function spark(){const c=$('#spark'),w=c.width=c.clientWidth*2,h=c.height=92,x=c.getContext('2d');x.clearRect(0,0,w,h);if(hist.length<2)return;x.strokeStyle='#ff2160';x.lineWidth=3;x.beginPath();hist.forEach((v,i)=>{const px=i/(hist.length-1)*w,py=h-6-(v/100)*(h-12);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();x.lineTo(w,h);x.lineTo(0,h);x.fillStyle='rgba(255,33,96,.12)';x.fill()}
+const rc=r=>r>=70?'#ff4136':r>=40?'#f5b942':'#2ee08a',rl=r=>r>=70?'Risque élevé — intervention recommandée':r>=40?'Risque modéré — surveillance renforcée':'Risque faible — conforme à la baseline';
+const mc={};
+function drawM(d){const c=$('#mchart');if(!c||!d||d.length<2)return;const w=c.width=c.clientWidth*2,h=c.height=168,x=c.getContext('2d'),v=d.map(r=>r.traffic),mn=Math.min(...v),mx=Math.max(...v),sp=(mx-mn)||1;
+  const P=(r,i)=>[i/(d.length-1)*w,h-14-((r.traffic-mn)/sp)*(h-28)];x.strokeStyle='#ff2160';x.lineWidth=3;x.beginPath();d.forEach((r,i)=>{const[a,b]=P(r,i);i?x.lineTo(a,b):x.moveTo(a,b)});x.stroke();
+  d.forEach((r,i)=>{if(r.z>3.5){const[a,b]=P(r,i);x.fillStyle='#ff4136';x.beginPath();x.arc(a,b,7,0,7);x.fill()}});const z=Math.max(...d.map(r=>r.z));$('#zv').textContent='z max '+z.toFixed(1)}
+function detail(){const s=sites.find(x=>x.id===sel);if(!s){$('#detail').innerHTML='<div class="empty">Site supprimé.</div>';return}
+  const op=me.role!=='viewer',ad=me.role==='admin',C=2*Math.PI*30;
+  $('#detail').innerHTML=`<div class="dh"><div><h3>${esc(s.name)}</h3><div class="mono" style="font-size:11px;color:var(--faint);margin-top:5px">${esc(s.id)} · ${s.lat.toFixed(4)}°N, ${s.lon.toFixed(4)}°E</div></div><div class="badge b-${s.status}">${LBL[s.status]}</div></div>
+  <div class="sec"><div class="st">Indicateurs clés</div><div class="grid"><div class="k"><b>${esc(s.traffic)}</b><small>Trafic</small></div><div class="k"><b>${esc(s.users)}</b><small>Utilisateurs</small></div><div class="k"><b>${esc(s.latency)}</b><small>Latence</small></div><div class="k"><b>${esc(s.uptime)}</b><small>Disponibilité</small></div></div></div>
+  <div class="sec"><div class="st">Vulnérabilités</div>${s.vulns.map(v=>`<div class="row"><div>${esc(v.name)}<small>${esc(v.cve)}</small></div><span class="sev s-${v.sev}">${v.sev}</span></div>`).join('')||'<small style="color:var(--faint)">Aucune vulnérabilité active.</small>'}</div>
+  <div class="sec"><div class="st">Historique d'attaques & événements</div>${s.events.map(e=>`<div class="row"><div>${esc(e.text)}<small>${new Date(e.ts).toLocaleString('fr-FR')}</small></div><i style="width:8px;height:8px;border-radius:50%;background:${COL[e.sev]||COL.info}"></i></div>`).join('')||'<small style="color:var(--faint)">Aucun événement.</small>'}</div>
+  <div class="sec"><div class="st">Score de risque (moteur de règles)</div><div class="gauge"><svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="30" fill="none" stroke="#2b1319" stroke-width="7"/><circle cx="38" cy="38" r="30" fill="none" stroke="${rc(s.risk)}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C-(s.risk/100)*C}" transform="rotate(-90 38 38)" style="transition:stroke-dashoffset 1s"/></svg><div><b style="color:${rc(s.risk)}">${s.risk}/100</b><small>${rl(s.risk)}<br>Σ vulnérabilités + statut + événements récents + anomalie IA${s.anom>=3.5?` (z=${s.anom})`:''}</small></div></div></div>
+  <div class="sec"><div class="st"><span>Télémétrie · détection d'anomalies IA</span><span class="mono" id="zv" style="color:var(--dim)"></span></div><canvas id="mchart" style="width:100%;height:84px;display:block"></canvas><small style="color:var(--faint);font-size:10.5px">Trafic (Gbps) · EWMA + z-score · points rouges = anomalies</small></div>
+  <div class="acts"><button class="p" id="iso" ${op?'':'disabled title="Rôle Opérateur requis"'}>${s.status==='offline'?'Remettre en ligne':'Isoler le site'}</button><button id="rep">Rapport</button><button id="del" ${ad?'':'disabled title="Rôle Admin requis"'}>Supprimer</button></div>`;
+  drawM(mc[s.id]);fetch('/api/sites/'+s.id+'/metrics').then(r=>r.json()).then(d=>{mc[s.id]=d;if(sel===s.id)drawM(d)}).catch(()=>{});
+  $('#iso').onclick=()=>api(`/api/sites/${s.id}/isolate`,'POST',{}).catch(e=>toast(e.message));
+  $('#rep').onclick=()=>{const t=`TELECOM DEFFENDER — Rapport\n${new Date().toLocaleString('fr-FR')} · ${me.email}\n\n${s.name} (${s.id}) — ${LBL[s.status]}\nTrafic ${s.traffic} | Users ${s.users} | Latence ${s.latency} | Uptime ${s.uptime}\nRisque ${s.risk}/100\n\nVulnérabilités:\n${s.vulns.map(v=>` - [${v.sev}] ${v.name} (${v.cve})`).join('\n')||' aucune'}\n\nÉvénements:\n${s.events.map(e=>` - ${new Date(e.ts).toLocaleString('fr-FR')} ${e.text}`).join('\n')}`;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download=`rapport-${s.id}.txt`;a.click()};
+  $('#del').onclick=()=>confirm(`Supprimer « ${s.name} » ?`)&&api('/api/sites/'+s.id,'DELETE').then(()=>{sel=null;$('#detail').innerHTML='<div class="empty">Site supprimé.</div>'}).catch(e=>toast(e.message))}
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('#addBtn').onclick=()=>addDlg.showModal();
+$('#addForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/sites','POST',{name:$('#aName').value,lat:$('#aLat').value,lon:$('#aLon').value,status:$('#aSt').value});addDlg.close();$('#aName').value='';toast('Site ajouté')}catch(x){toast(x.message)}};
+$('#usersBtn').onclick=async()=>{const u=await api('/api/users');$('#ulist').innerHTML=u.map(x=>`<div class="urow"><span>${esc(x.email)}</span><select data-id="${x.id}" ${x.id===me.id?'disabled':''}>${['viewer','operator','admin'].map(r=>`<option ${r===x.role?'selected':''}>${r}</option>`).join('')}</select></div>`).join('');
+  $('#ulist').querySelectorAll('select').forEach(s=>s.onchange=()=>api(`/api/users/${s.dataset.id}/role`,'PATCH',{role:s.value}).then(()=>toast('Rôle mis à jour')).catch(e=>toast(e.message)));usersDlg.showModal()};
+</script></body></html>

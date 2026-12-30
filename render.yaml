@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: telecom-deffender
+    runtime: docker
+    plan: starter            # un disque persistant nécessite un plan payant
+    healthCheckPath: /healthz
+    disk: { name: data, mountPath: /data, sizeGB: 1 }
+    envVars:
+      - { key: COOKIE_SECURE, value: "true" }
+      - { key: SIMULATE, value: "true" }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: INGEST_KEY, generateValue: true }
